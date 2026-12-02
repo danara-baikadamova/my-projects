@@ -26,4 +26,6 @@ jobs:
           pip install fastapi pytest httpx
 
       - name: Run tests
-        run: pytest -v
+        run: |
+          cd FastAPIProject
+          pytest -v
