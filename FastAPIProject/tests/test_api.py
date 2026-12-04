@@ -57,16 +57,19 @@ def client(tmp_path, monkeypatch):
 
 
 # FIXTURE: регистрация и авторизация тестового пользователя
+TEST_PASSWORD = "local_test_password_123"
+
+
 @pytest.fixture
 def auth_headers(client):
     client.post("/register", json={
         "username": "testuser",
-        "password": "test123"
+        "password": TEST_PASSWORD
     })
 
     response = client.post("/login", data={
         "username": "testuser",
-        "password": "test123"
+        "password": TEST_PASSWORD
     })
 
     token = response.json()["access_token"]
