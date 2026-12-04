@@ -2,17 +2,47 @@
 import requests
 import sqlite3
 import bcrypt
+import logging
+import os
 
+from logging.handlers import RotatingFileHandler
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import jwt, JWTError
 from datetime import datetime, timedelta
 from pydantic import BaseModel
+from dotenv import load_dotenv
 
+load_dotenv()
+
+# LOGGING
+
+file_handler = RotatingFileHandler(
+    "app.log",
+    maxBytes=1_000_000,
+    backupCount=3,
+    encoding="utf-8"
+)
+
+console_handler = logging.StreamHandler()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    handlers=[file_handler, console_handler]
+)
+
+logger = logging.getLogger("movie_api")
+
+
+# APP
 
 app = FastAPI()
 
-SECRET_KEY = "my_secret_key_12345"
+SECRET_KEY = os.getenv("SECRET_KEY")
+
+if not SECRET_KEY:
+    raise ValueError("SECRET_KEY is not set in .env file")
 ALGORITHM = "HS256"
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
@@ -113,12 +143,14 @@ def register(user: User):
 
     except sqlite3.IntegrityError:
         conn.close()
+        logger.warning("Registration failed: username already exists")
         raise HTTPException(
             status_code=400,
             detail="Username already exists"
         )
 
     conn.close()
+    logger.info("User registered successfully")
 
     return {"message": "User registered successfully"}
 
@@ -139,6 +171,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends()):
     conn.close()
 
     if result is None:
+        logger.warning("Login failed: username does not exist")
         raise HTTPException(
             status_code=401,
             detail="Username does not exist"
@@ -157,10 +190,14 @@ def login(form_data: OAuth2PasswordRequestForm = Depends()):
             algorithm=ALGORITHM
         )
 
+        logger.info("User logged in successfully")
+
         return {
             "access_token": token,
             "token_type": "bearer"
         }
+
+    logger.warning("Login failed: incorrect password")
 
     raise HTTPException(
         status_code=401,
@@ -189,6 +226,7 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
         return username
 
     except JWTError:
+        logger.warning("Authentication failed: invalid or expired token")
         raise HTTPException(
             status_code=401,
             detail="Invalid or expired token"
@@ -288,6 +326,8 @@ def add_movie(
     movie_id = cursor.lastrowid
     conn.close()
 
+    logger.info("Movie added successfully")
+
     return {
         "message": "Movie added successfully",
         "movie_id": movie_id,
@@ -354,6 +394,8 @@ def update_movie(
     conn.commit()
     conn.close()
 
+    logger.info("Movie updated successfully")
+
     return {"message": "Movie updated successfully"}
 
 
@@ -395,6 +437,8 @@ def delete_movie(
 
     conn.commit()
     conn.close()
+
+    logger.info("Movie deleted successfully")
 
     return {"message": "Movie deleted successfully"}
 
@@ -474,6 +518,8 @@ def add_review(
     review_id = cursor.lastrowid
     conn.close()
 
+    logger.info("Review added successfully")
+
     return {
         "message": "Review added successfully",
         "review_id": review_id
@@ -505,7 +551,18 @@ def get_pokemon(name: str):
         )
 
     except requests.RequestException:
+        logger.error("Pokemon API is unavailable")
+
         raise HTTPException(
             status_code=503,
             detail="Pokemon API is unavailable"
         )
+
+
+# HEALTH CHECK
+
+@app.get("/health")
+def health_check():
+    logger.info("Health check requested")
+
+    return {"status": "ok"}
