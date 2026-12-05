@@ -1,13 +1,16 @@
 import sys
+import sqlite3
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pytest
-import sqlite3
 from fastapi.testclient import TestClient
-from main import app, get_db
 
-#Fixture to create a test database connection
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from main import app 
+
+
+# Fixture to create a test database connection
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     db_file = tmp_path / "test_users.db"
